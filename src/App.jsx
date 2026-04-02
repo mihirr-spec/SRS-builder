@@ -552,7 +552,26 @@ export default function SRSGenerator() {
   };
 
   const handleCopy = () => {
-    navigator.clipboard.writeText(output);
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(output).then(() => {
+        setCopied(true);
+        setTimeout(() => setCopied(false), 2000);
+      }).catch(() => fallbackCopy());
+    } else {
+      fallbackCopy();
+    }
+  };
+
+  const fallbackCopy = () => {
+    const el = document.createElement("textarea");
+    el.value = output;
+    el.style.position = "fixed";
+    el.style.opacity = "0";
+    document.body.appendChild(el);
+    el.focus();
+    el.select();
+    document.execCommand("copy");
+    document.body.removeChild(el);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
@@ -827,21 +846,6 @@ export default function SRSGenerator() {
                       transition:"all 0.2s",whiteSpace:"nowrap"
                     }}
                   >{copied ? "✓ Copied!" : "Copy LaTeX"}</button>
-
-                  <a
-                    href="https://www.overleaf.com/project/new/blank"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="overleaf-btn"
-                    style={{
-                      background:"transparent",border:"1px solid rgba(70,185,106,0.4)",
-                      color:"#4ade80",
-                      borderRadius:7,padding:"5px 12px",
-                      fontSize:12,fontWeight:500,cursor:"pointer",
-                      textDecoration:"none",whiteSpace:"nowrap",
-                      transition:"all 0.2s"
-                    }}
-                  >Open Overleaf ↗</a>
                 </>)}
               </div>
 
