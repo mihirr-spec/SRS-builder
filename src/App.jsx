@@ -6,7 +6,7 @@ const FONTS = `
 
 function parseInput(text) {
   const lines = text.split("\n").map(l => l.trim()).filter(Boolean);
-  
+
   // Project name
   let name = "Unnamed Project";
   const h1 = lines.find(l => l.startsWith("# "));
@@ -14,7 +14,6 @@ function parseInput(text) {
   else if (lines[0] && lines[0].length < 80) name = lines[0].replace(/^#+\s*/, "");
 
   // Description: first paragraph-like block
-  let description = "";
   let descLines = [];
   let started = false;
   for (const l of lines) {
@@ -25,13 +24,13 @@ function parseInput(text) {
     if (l.length > 20) { started = true; descLines.push(l); }
     if (descLines.length >= 3) break;
   }
-  description = descLines.join(" ") || "A software system designed to meet user needs effectively.";
+  const description = descLines.join(" ") || "A software system designed to meet user needs effectively.";
 
   // Features from bullet points
   const bullets = lines.filter(l => /^[-*•]\s+/.test(l) || /^\d+\.\s+/.test(l))
     .map(l => l.replace(/^[-*•\d.]+\s+/, "").trim())
     .filter(l => l.length > 5)
-    .slice(0, 10);
+    .slice(0, 8);
 
   // Tech stack
   const stackMatch = text.match(/(?:built with|technologies|tech stack|stack|frameworks?)[:\s]+([^\n]+)/i);
@@ -45,22 +44,20 @@ function parseInput(text) {
   const authorMatch = text.match(/(?:author|by|created by|team)[:\s]+([^\n]+)/i);
   const author = authorMatch ? authorMatch[1].trim() : "Development Team";
 
-  // Installation/setup
-  const installLines = lines.filter(l => /install|setup|run|npm|pip|yarn|docker|start/i.test(l)).slice(0, 3);
-
-  return { name, description, features: bullets.length ? bullets : [
+  const features = bullets.length ? bullets : [
     "User authentication and authorization",
     "Core data management and processing",
     "User interface and navigation",
     "Reporting and analytics",
     "System configuration and settings",
     "Notifications and alerts"
-  ], techStack, version, author, installLines };
+  ];
+
+  return { name, description, features, techStack, version, author };
 }
 
 function generateLatex(parsed, template) {
   if (template) {
-    // Use uploaded template, inject values
     let tex = template;
     tex = tex.replace(/\\title\{[^}]*\}/, `\\title{Software Requirements Specification\\\\${parsed.name}}`);
     tex = tex.replace(/\\author\{[^}]*\}/, `\\author{${parsed.author}}`);
@@ -68,34 +65,86 @@ function generateLatex(parsed, template) {
     return tex;
   }
 
+  // Build detailed, testable requirements for each feature
   const featureSections = parsed.features.map((feat, i) => {
     const n = i + 1;
     const featName = feat.length > 60 ? feat.substring(0, 60) + "..." : feat;
+    const featLow = feat.toLowerCase();
     return `
-\\subsection{${featName}}
+\\subsection{Feature ${n}: ${featName}}
 
 \\subsubsection{Description and Priority}
-This feature provides ${feat.toLowerCase()}. \\textbf{Priority:} High.
+\\textbf{Description:} ${feat} enables users to interact with the system in a structured and verifiable way.
+\\textbf{Priority:} High. \\textbf{Stability:} Baselined.
 
-\\subsubsection{Stimulus/Response Sequences}
-\\begin{itemize}
-  \\item \\textit{Stimulus:} User initiates the ${featName.toLowerCase()} action.
-  \\item \\textit{Response:} System processes the request and returns appropriate feedback within acceptable time limits.
-\\end{itemize}
+\\subsubsection{Use Case: UC-${n}0${n}}
+\\begin{longtable}{|p{3.5cm}|p{9cm}|}
+\\hline
+\\textbf{Field} & \\textbf{Detail} \\\\
+\\hline
+\\endfirsthead
+\\hline
+\\textbf{Field} & \\textbf{Detail} \\\\
+\\hline
+\\endhead
+Use Case ID & UC-${n}0${n} \\\\
+\\hline
+Name & ${featName} \\\\
+\\hline
+Actor(s) & Registered User, System \\\\
+\\hline
+Precondition & User is authenticated and session token is valid (JWT, not expired). \\\\
+\\hline
+Main Flow & 1. User navigates to the ${featLow} interface. \\newline 2. System loads current state from database within 500ms. \\newline 3. User submits a request with required fields populated. \\newline 4. System validates all input fields against defined schema. \\newline 5. System persists the change and returns HTTP 200 with updated resource in JSON. \\newline 6. UI reflects the change within one render cycle ($\\leq$100ms). \\\\
+\\hline
+Alternate Flow & 3a. User submits form with one or more required fields empty. \\newline 4a. System returns HTTP 422 with a field-level error map within 300ms. \\newline UI highlights each invalid field and displays a specific error message. \\\\
+\\hline
+Exception Flow & 5a. Database write fails. System returns HTTP 500, rolls back the transaction, and logs the error with a correlation ID. \\\\
+\\hline
+Postcondition & Data is persisted, audit log entry created, and UI state is consistent with server state. \\\\
+\\hline
+\\end{longtable}
 
 \\subsubsection{Functional Requirements}
-\\begin{itemize}
-  \\item \\textbf{FR-${n}.1} The system shall provide ${feat.toLowerCase()}.
-  \\item \\textbf{FR-${n}.2} The system shall validate all inputs related to ${featName.toLowerCase()}.
-  \\item \\textbf{FR-${n}.3} The system shall log all actions performed on ${featName.toLowerCase()} for audit purposes.
-  \\item \\textbf{FR-${n}.4} The system shall handle errors gracefully and display meaningful messages to the user.
-\\end{itemize}`;
+
+\\begin{longtable}{|p{1.8cm}|p{7.5cm}|p{2.2cm}|p{1.5cm}|}
+\\hline
+\\textbf{ID} & \\textbf{Requirement Statement} & \\textbf{Verification} & \\textbf{Priority} \\\\
+\\hline
+\\endfirsthead
+\\hline
+\\textbf{ID} & \\textbf{Requirement Statement} & \\textbf{Verification} & \\textbf{Priority} \\\\
+\\hline
+\\endhead
+FR-${n}.1 & When a user submits a request for ${featLow}, the system shall persist the data to the database and return a success response (HTTP 200) within 500ms under normal load ($\\leq$100 concurrent users). & Test & High \\\\
+\\hline
+FR-${n}.2 & When any required input field for ${featLow} is missing or malformed, the system shall reject the request with HTTP 422 and return a JSON error object identifying each invalid field by name within 300ms. & Test & High \\\\
+\\hline
+FR-${n}.3 & Upon every state-changing operation on ${featLow}, the system shall write an audit log entry containing: user ID, timestamp (ISO 8601 UTC), action type, and affected resource ID, within 50ms of the operation completing. & Test + Inspection & High \\\\
+\\hline
+FR-${n}.4 & If a backend error occurs during ${featLow}, the system shall display a user-facing error message that does not expose stack traces or internal identifiers, and shall assign a correlation ID for support tracing. & Test + Review & Medium \\\\
+\\hline
+FR-${n}.5 & The ${featLow} interface shall be operable using keyboard navigation alone, conforming to WCAG 2.1 Level AA Success Criterion 2.1.1. & Inspection & Medium \\\\
+\\hline
+\\end{longtable}`;
   }).join("\n");
 
-  const traceRows = parsed.features.map((feat, i) => {
+  // RTM rows — one row per requirement per feature
+  const traceRows = parsed.features.flatMap((feat, i) => {
     const n = i + 1;
-    return `FR-${n}.1 & ${feat.length > 40 ? feat.substring(0,40)+"..." : feat} & 3.${n} & High & Pending \\\\
-FR-${n}.2 & Input validation for feature ${n} & 3.${n} & Medium & Pending \\\\`;
+    const short = feat.length > 35 ? feat.substring(0, 35) + "..." : feat;
+    return [
+      `FR-${n}.1 & ${short} --- persist \& respond $\\leq$500ms & UC-${n}0${n} & 3.${n} & High & Test \\\\`,
+      `\\hline`,
+      `FR-${n}.2 & ${short} --- input validation, HTTP 422 & UC-${n}0${n} & 3.${n} & High & Test \\\\`,
+      `\\hline`,
+      `FR-${n}.3 & ${short} --- audit log within 50ms & UC-${n}0${n} & 3.${n} & High & Test+Inspect \\\\`,
+      `\\hline`,
+      `FR-${n}.4 & ${short} --- safe error msg + correlation ID & UC-${n}0${n} & 3.${n} & Med & Test+Review \\\\`,
+      `\\hline`,
+      `FR-${n}.5 & ${short} --- WCAG 2.1 AA keyboard nav & UC-${n}0${n} & 3.${n} & Med & Inspection \\\\`,
+      `\\hline`,
+    ];
   }).join("\n");
 
   return `\\documentclass[12pt,a4paper]{article}
@@ -150,7 +199,7 @@ FR-${n}.2 & Input validation for feature ${n} & 3.${n} & Medium & Pending \\\\`;
 %%------------------------------------------------------------
 
 \\subsection{Purpose}
-This Software Requirements Specification (SRS) document provides a complete description of all the functions and specifications for the \\textbf{${parsed.name}} system. It is intended to be used by the developers, testers, and stakeholders involved in the project. This document follows the IEEE 830 standard for software requirements specifications.
+This Software Requirements Specification (SRS) document provides a complete, unambiguous, and verifiable description of all functional and non-functional requirements for the \\textbf{${parsed.name}} system. It is intended for developers, testers, architects, and stakeholders. This document conforms to \\textbf{IEEE Std 29148-2018} (Requirements Engineering), which supersedes IEEE 830-1998. Each requirement is stated with a unique identifier, a condition, a subject, an action, and a measurable criterion to satisfy IEEE 29148 clause 5.2.6 (well-formed requirements).
 
 \\subsection{Scope}
 ${parsed.description}
@@ -192,7 +241,7 @@ RTM & Requirements Traceability Matrix \\\\
 
 \\subsection{References}
 \\begin{itemize}
-  \\item IEEE Std 830-1998, IEEE Recommended Practice for Software Requirements Specifications
+  \\item IEEE Std 29148-2018, Systems and Software Engineering --- Life Cycle Processes --- Requirements Engineering (replaces IEEE 830-1998)
   \\item Project README and technical documentation
   \\item ${parsed.techStack} official documentation
 \\end{itemize}
@@ -426,13 +475,13 @@ Scalability & Handle growth in users and data & Horizontal scaling \\\\
 \\section{Requirements Traceability Matrix}
 %%------------------------------------------------------------
 
-\\begin{longtable}{|p{2cm}|p{5cm}|p{2cm}|p{2cm}|p{2.5cm}|}
+\\begin{longtable}{|p{1.5cm}|p{4.5cm}|p{1.5cm}|p{1.5cm}|p{1.3cm}|p{2cm}|}
 \\hline
-\\textbf{FR-ID} & \\textbf{Feature / Requirement} & \\textbf{Section} & \\textbf{Priority} & \\textbf{Status} \\\\
+\\textbf{FR-ID} & \\textbf{Requirement Summary} & \\textbf{Use Case} & \\textbf{Section} & \\textbf{Priority} & \\textbf{Verification} \\\\
 \\hline
 \\endfirsthead
 \\hline
-\\textbf{FR-ID} & \\textbf{Feature / Requirement} & \\textbf{Section} & \\textbf{Priority} & \\textbf{Status} \\\\
+\\textbf{FR-ID} & \\textbf{Requirement Summary} & \\textbf{Use Case} & \\textbf{Section} & \\textbf{Priority} & \\textbf{Verification} \\\\
 \\hline
 \\endhead
 ${traceRows}
@@ -451,7 +500,7 @@ ${traceRows}
   \\item[Authorization] The process of determining what an authenticated user is allowed to do.
   \\item[CRUD] Create, Read, Update, Delete --- the four basic operations for persistent storage.
   \\item[Endpoint] A specific URL at which an API can be accessed.
-  \\item[IEEE 830] IEEE standard for software requirements specifications.
+  \\item[IEEE 29148] IEEE/ISO/IEC standard for requirements engineering (2018), supersedes IEEE 830-1998.
   \\item[JWT] JSON Web Token --- a compact, URL-safe token format for authentication.
   \\item[REST] Representational State Transfer --- an architectural style for distributed hypermedia systems.
   \\item[SRS] Software Requirements Specification --- this document.
@@ -572,7 +621,7 @@ export default function SRSGenerator() {
             background:"rgba(37,99,235,0.18)",color:"#60a5fa",
             padding:"2px 10px",borderRadius:20,border:"1px solid rgba(37,99,235,0.3)"
           }}>Free Mode</span>
-          <div style={{marginLeft:"auto",fontSize:12,color:"#475569"}}>IEEE 830 · Overleaf Ready</div>
+          <div style={{marginLeft:"auto",fontSize:12,color:"#475569"}}>IEEE 29148 · Overleaf Ready</div>
         </div>
 
         {/* Main */}
@@ -710,7 +759,7 @@ export default function SRSGenerator() {
               {[
                 ["§1","Introduction, Scope & Definitions"],
                 ["§2","Overall Description & User Classes"],
-                ["§3","System Features & Functional Req."],
+                ["§3","System Features, Use Cases & Testable Req."],
                 ["§4","External Interface Requirements"],
                 ["§5","Non-Functional Requirements"],
                 ["§6","Legal, DB & i18n Requirements"],
