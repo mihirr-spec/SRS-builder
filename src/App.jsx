@@ -44,16 +44,7 @@ function parseInput(text) {
   const authorMatch = text.match(/(?:author|by|created by|team)[:\s]+([^\n]+)/i);
   const author = authorMatch ? authorMatch[1].trim() : "Development Team";
 
-  const features = bullets.length ? bullets : [
-    "User authentication and authorization",
-    "Core data management and processing",
-    "User interface and navigation",
-    "Reporting and analytics",
-    "System configuration and settings",
-    "Notifications and alerts"
-  ];
-
-  return { name, description, features, techStack, version, author };
+  return { name, description, features: bullets, techStack, version, author };
 }
 
 function generateLatex(parsed, template) {
@@ -105,26 +96,26 @@ Postcondition & Data is persisted, audit log entry created, and UI state is cons
 \\hline
 \\end{longtable}
 
-\\subsubsection{Functional Requirements}
+\\subsubsection{Functional Requirements (EARS Format)}
 
-\\begin{longtable}{|p{1.8cm}|p{7.5cm}|p{2.2cm}|p{1.5cm}|}
+\\begin{longtable}{|p{1.5cm}|p{5.8cm}|p{3cm}|p{1.8cm}|p{1cm}|}
 \\hline
-\\textbf{ID} & \\textbf{Requirement Statement} & \\textbf{Verification} & \\textbf{Priority} \\\\
+\\textbf{ID} & \\textbf{Requirement Statement (EARS)} & \\textbf{Acceptance Criteria} & \\textbf{Verification} & \\textbf{Pri.} \\\\
 \\hline
 \\endfirsthead
 \\hline
-\\textbf{ID} & \\textbf{Requirement Statement} & \\textbf{Verification} & \\textbf{Priority} \\\\
+\\textbf{ID} & \\textbf{Requirement Statement (EARS)} & \\textbf{Acceptance Criteria} & \\textbf{Verification} & \\textbf{Pri.} \\\\
 \\hline
 \\endhead
-FR-${n}.1 & When a user submits a request for ${featLow}, the system shall persist the data to the database and return a success response (HTTP 200) within 500ms under normal load ($\\leq$100 concurrent users). & Test & High \\\\
+FR-${n}.1 & When a user submits a valid request for ${featLow}, the system shall persist the data and return HTTP 200 within 500ms under normal load ($\\leq$100 concurrent users). & Given valid input, when submitted, then HTTP 200 is returned and data is stored within 500ms. & Test & High \\\\
 \\hline
-FR-${n}.2 & When any required input field for ${featLow} is missing or malformed, the system shall reject the request with HTTP 422 and return a JSON error object identifying each invalid field by name within 300ms. & Test & High \\\\
+FR-${n}.2 & When any required input field for ${featLow} is missing or malformed, the system shall reject the request with HTTP 422 and return a field-level JSON error map within 300ms. & Given invalid input, when submitted, then HTTP 422 is returned with named field errors within 300ms. & Test & High \\\\
 \\hline
-FR-${n}.3 & Upon every state-changing operation on ${featLow}, the system shall write an audit log entry containing: user ID, timestamp (ISO 8601 UTC), action type, and affected resource ID, within 50ms of the operation completing. & Test + Inspection & High \\\\
+FR-${n}.3 & When a state-changing operation on ${featLow} completes, the system shall write an audit log entry containing user ID, ISO 8601 UTC timestamp, action type, and resource ID within 50ms. & Given any write operation, then an audit log entry with all required fields exists within 50ms. & Test + Inspection & High \\\\
 \\hline
-FR-${n}.4 & If a backend error occurs during ${featLow}, the system shall display a user-facing error message that does not expose stack traces or internal identifiers, and shall assign a correlation ID for support tracing. & Test + Review & Medium \\\\
+FR-${n}.4 & When a backend error occurs during ${featLow}, the system shall display a user-facing message free of stack traces, and assign a unique correlation ID for support tracing. & Given a simulated backend failure, then no internal detail is exposed and a correlation ID is present. & Test + Review & Med \\\\
 \\hline
-FR-${n}.5 & The ${featLow} interface shall be operable using keyboard navigation alone, conforming to WCAG 2.1 Level AA Success Criterion 2.1.1. & Inspection & Medium \\\\
+FR-${n}.5 & When a user accesses the ${featLow} interface, the system shall provide full keyboard operability conforming to WCAG 2.1 Level AA criterion 2.1.1. & Given keyboard-only input, all interactive elements shall be reachable and operable without a mouse. & Inspection & Med \\\\
 \\hline
 \\end{longtable}`;
   }).join("\n");
@@ -132,17 +123,17 @@ FR-${n}.5 & The ${featLow} interface shall be operable using keyboard navigation
   // RTM rows — one row per requirement per feature
   const traceRows = parsed.features.flatMap((feat, i) => {
     const n = i + 1;
-    const short = feat.length > 35 ? feat.substring(0, 35) + "..." : feat;
+    const short = feat.length > 30 ? feat.substring(0, 30) + "..." : feat;
     return [
-      `FR-${n}.1 & ${short} --- persist \& respond $\\leq$500ms & UC-${n}0${n} & 3.${n} & High & Test \\\\`,
+      `FR-${n}.1 & ${short} --- persist \& respond $\\leq$500ms & HTTP 200 within 500ms & UC-${n}0${n} & 3.${n} & High & Test \\\\`,
       `\\hline`,
-      `FR-${n}.2 & ${short} --- input validation, HTTP 422 & UC-${n}0${n} & 3.${n} & High & Test \\\\`,
+      `FR-${n}.2 & ${short} --- input validation HTTP 422 & Field-level error map returned & UC-${n}0${n} & 3.${n} & High & Test \\\\`,
       `\\hline`,
-      `FR-${n}.3 & ${short} --- audit log within 50ms & UC-${n}0${n} & 3.${n} & High & Test+Inspect \\\\`,
+      `FR-${n}.3 & ${short} --- audit log within 50ms & Log entry with 4 required fields & UC-${n}0${n} & 3.${n} & High & Test+Inspect \\\\`,
       `\\hline`,
-      `FR-${n}.4 & ${short} --- safe error msg + correlation ID & UC-${n}0${n} & 3.${n} & Med & Test+Review \\\\`,
+      `FR-${n}.4 & ${short} --- safe error + correlation ID & No stack trace, correlation ID present & UC-${n}0${n} & 3.${n} & Med & Test+Review \\\\`,
       `\\hline`,
-      `FR-${n}.5 & ${short} --- WCAG 2.1 AA keyboard nav & UC-${n}0${n} & 3.${n} & Med & Inspection \\\\`,
+      `FR-${n}.5 & ${short} --- WCAG 2.1 AA keyboard nav & All elements reachable via keyboard & UC-${n}0${n} & 3.${n} & Med & Inspection \\\\`,
       `\\hline`,
     ];
   }).join("\n");
@@ -444,6 +435,26 @@ Scalability & Handle growth in users and data & Horizontal scaling \\\\
 \\section{Other Requirements}
 %%------------------------------------------------------------
 
+\\subsection{Risk Management --- FMEA Matrix}
+The following Failure Modes and Effects Analysis (FMEA) table identifies potential failure modes for the system's key features. The Risk Priority Number is calculated as: $RPN = Severity \\times Occurrence \\times Detection$.
+
+\\begin{longtable}{|p{2.5cm}|p{2.5cm}|p{2cm}|p{1cm}|p{1cm}|p{1cm}|p{1cm}|p{2cm}|}
+\\hline
+\\textbf{Feature} & \\textbf{Failure Mode} & \\textbf{Effect} & \\textbf{Sev.} & \\textbf{Occ.} & \\textbf{Det.} & \\textbf{RPN} & \\textbf{Mitigation} \\\\
+\\hline
+\\endfirsthead
+\\hline
+\\textbf{Feature} & \\textbf{Failure Mode} & \\textbf{Effect} & \\textbf{Sev.} & \\textbf{Occ.} & \\textbf{Det.} & \\textbf{RPN} & \\textbf{Mitigation} \\\\
+\\hline
+\\endhead
+${parsed.features.map(f => {
+  const short = f.length > 25 ? f.substring(0, 25) + "..." : f;
+  return `${short} & Data not persisted & User data loss & 8 & 3 & 4 & 96 & Retry logic + transaction rollback \\\\\\n\\hline`;
+}).join("\n")}
+\\end{longtable}
+
+\\textit{Scale: Severity / Occurrence / Detection each rated 1--10. RPN $\\geq$ 80 requires immediate mitigation action.}
+
 \\subsection{Database Requirements}
 \\begin{itemize}
   \\item All critical data shall be stored in a persistent, ACID-compliant database
@@ -475,16 +486,44 @@ Scalability & Handle growth in users and data & Horizontal scaling \\\\
 \\section{Requirements Traceability Matrix}
 %%------------------------------------------------------------
 
-\\begin{longtable}{|p{1.5cm}|p{4.5cm}|p{1.5cm}|p{1.5cm}|p{1.3cm}|p{2cm}|}
+\\begin{longtable}{|p{1.2cm}|p{3cm}|p{2.8cm}|p{1.2cm}|p{1.2cm}|p{1cm}|p{1.8cm}|}
 \\hline
-\\textbf{FR-ID} & \\textbf{Requirement Summary} & \\textbf{Use Case} & \\textbf{Section} & \\textbf{Priority} & \\textbf{Verification} \\\\
+\\textbf{FR-ID} & \\textbf{Requirement Summary} & \\textbf{Acceptance Criteria} & \\textbf{Use Case} & \\textbf{Section} & \\textbf{Pri.} & \\textbf{Verification} \\\\
 \\hline
 \\endfirsthead
 \\hline
-\\textbf{FR-ID} & \\textbf{Requirement Summary} & \\textbf{Use Case} & \\textbf{Section} & \\textbf{Priority} & \\textbf{Verification} \\\\
+\\textbf{FR-ID} & \\textbf{Requirement Summary} & \\textbf{Acceptance Criteria} & \\textbf{Use Case} & \\textbf{Section} & \\textbf{Pri.} & \\textbf{Verification} \\\\
 \\hline
 \\endhead
 ${traceRows}
+\\end{longtable}
+
+\\newpage
+
+%%------------------------------------------------------------
+\\appendix
+\\section{To Be Determined (TBD) List}
+%%------------------------------------------------------------
+
+The following items require further clarification or stakeholder input before the SRS can be considered complete. Each TBD must be resolved prior to implementation of the related requirement.
+
+\\begin{longtable}{|p{1.5cm}|p{4cm}|p{4cm}|p{3cm}|}
+\\hline
+\\textbf{TBD-ID} & \\textbf{Description} & \\textbf{Impact if Unresolved} & \\textbf{Owner} \\\\
+\\hline
+\\endfirsthead
+\\hline
+\\textbf{TBD-ID} & \\textbf{Description} & \\textbf{Impact if Unresolved} & \\textbf{Owner} \\\\
+\\hline
+\\endhead
+TBD-001 & Exact third-party integrations not specified in README & External interface requirements remain incomplete & Product Owner \\\\
+\\hline
+TBD-002 & Specific user roles and permission levels not defined & Access control requirements cannot be finalised & Business Analyst \\\\
+\\hline
+TBD-003 & Data retention and archival policy not specified & Database and compliance requirements incomplete & Legal / Compliance \\\\
+\\hline
+TBD-004 & Localisation and supported languages not confirmed & Internationalisation scope cannot be determined & Product Owner \\\\
+\\hline
 \\end{longtable}
 
 \\newpage
@@ -546,6 +585,10 @@ export default function SRSGenerator() {
     }
     setError("");
     const parsed = parseInput(input);
+    if (parsed.features.length === 0) {
+      setError("The README does not contain enough information to generate an SRS. Please include a project description and a feature list (bullet points).");
+      return;
+    }
     const latex = generateLatex(parsed, template);
     setOutput(latex);
     setGenerated(true);
@@ -635,11 +678,6 @@ export default function SRSGenerator() {
             fontSize:16,fontWeight:700,color:"white",flexShrink:0
           }}>S</div>
           <span style={{fontWeight:600,fontSize:17,letterSpacing:"-0.3px"}}>SRS Generator</span>
-          <span style={{
-            marginLeft:8,fontSize:11,fontWeight:500,
-            background:"rgba(37,99,235,0.18)",color:"#60a5fa",
-            padding:"2px 10px",borderRadius:20,border:"1px solid rgba(37,99,235,0.3)"
-          }}>Free Mode</span>
           <div style={{marginLeft:"auto",fontSize:12,color:"#475569"}}>IEEE 29148 · Overleaf Ready</div>
         </div>
 
@@ -778,12 +816,13 @@ export default function SRSGenerator() {
               {[
                 ["§1","Introduction, Scope & Definitions"],
                 ["§2","Overall Description & User Classes"],
-                ["§3","System Features, Use Cases & Testable Req."],
+                ["§3","System Features, Use Cases & EARS Req."],
                 ["§4","External Interface Requirements"],
                 ["§5","Non-Functional Requirements"],
-                ["§6","Legal, DB & i18n Requirements"],
+                ["§6","FMEA Risk Matrix, DB & Legal Requirements"],
                 ["A","Requirements Traceability Matrix"],
-                ["B","Glossary"],
+                ["B","To Be Determined (TBD) List"],
+                ["C","Glossary"],
               ].map(([tag, label]) => (
                 <div key={tag} style={{display:"flex",alignItems:"center",gap:10,marginBottom:8}}>
                   <span style={{
